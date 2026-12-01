@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 场景交付前诊断台 · 售前工作台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5eff'/%3E%3Cpath d='M8 22 L13.5 14.5 L18 18.5 L24 10' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#16202e; --sub:#5b6b7f; --mute:#8a97a8;
+  --line:#e2e8f0; --bg:#f4f7fb; --card:#fff;
+  --accent:#1f5eff; --accent-soft:#eef3ff;
+  --ok:#0f7a5a; --ok-soft:#e9f7f1;
+  --warn:#b45309; --warn-soft:#fdf3e3;
+  --danger:#b42318; --danger-soft:#fdeceb;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  color:var(--ink); background:var(--bg);
+}
+button{font:inherit;cursor:pointer}
+
+/* ── 顶栏 ── */
+header{
+  position:sticky; top:0; z-index:30; height:56px;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 20px; background:#fff; border-bottom:1px solid var(--line);
+}
+.brand{display:flex; align-items:baseline; gap:10px; font-weight:650; letter-spacing:.2px}
+.brand small{font-weight:400; color:var(--mute); font-size:12px; letter-spacing:0}
+.acts{display:flex; gap:8px}
+.acts button{
+  border:1px solid var(--line); background:#fff; color:var(--ink);
+  padding:6px 12px; border-radius:7px; font-size:13px;
+}
+.acts button:hover{border-color:#c6d2e2; background:#fafcff}
+.acts button.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+.acts button.primary:hover{background:#1a4fd8}
+
+/* ── 布局 ── */
+.shell{display:grid; grid-template-columns:248px 1fr; gap:0; min-height:calc(100vh - 56px)}
+.navwrap{display:block}
+.side{
+  border-right:1px solid var(--line); background:#fff;
+  padding:16px 12px; position:sticky; top:56px; height:calc(100vh - 56px);
+  overflow:auto;
+}
+.navitem{
+  display:flex; gap:10px; align-items:flex-start; width:100%; text-align:left;
+  border:0; background:transparent; padding:10px 12px; border-radius:8px;
+  color:var(--sub); font-size:13.5px; line-height:1.35; margin-bottom:2px;
+}
+.navitem:hover{background:#f7f9fc; color:var(--ink)}
+.navitem.on{background:var(--accent-soft); color:var(--accent); font-weight:600}
+.navitem .no{
+  font-variant-numeric:tabular-nums; font-size:11px; color:var(--mute);
+  border:1px solid var(--line); border-radius:5px; padding:0 5px; margin-top:1px;
+}
+.navitem.on .no{border-color:#c3d4ff; color:var(--accent)}
+.navitem .st{margin-left:auto; font-size:11px; color:var(--mute)}
+.navitem .st.done{color:var(--ok)}
+
+.sidebox{
+  margin-top:14px; border:1px solid var(--line); border-radius:var(--r);
+  padding:12px; background:#fbfcfe;
+}
+.sidebox h4{margin:0 0 8px; font-size:12px; color:var(--mute); font-weight:600; letter-spacing:.4px}
+.verdict-tag{display:inline-block; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:600}
+.v-build{background:var(--ok-soft); color:var(--ok)}
+.v-hold{background:var(--warn-soft); color:var(--warn)}
+.v-stop{background:var(--danger-soft); color:var(--danger)}
+.v-none{background:#eef1f5; color:var(--mute)}
+.verdict-note{margin-top:8px; font-size:12px; color:var(--sub); line-height:1.5}
+
+main{padding:22px 26px 80px; max-width:1080px}
+.panel{display:none}
+.panel.on{display:block}
+.ptitle{display:flex; align-items:baseline; gap:10px; margin:0 0 4px}
+.ptitle h2{margin:0; font-size:19px; font-weight:650}
+.ptitle .hint{font-size:12.5px; color:var(--mute)}
+.plead{margin:0 0 18px; color:var(--sub); font-size:13.5px; max-width:760px}
+
+/* ── 表单 ── */
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+.grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:14px}
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:var(--r);
+  padding:16px 18px;
+}
+.card h3{margin:0 0 12px; font-size:14px; font-weight:650; display:flex; align-items:center; gap:8px}
+.card h3 .tag{
+  font-size:11px; font-weight:500; color:var(--mute); background:#f1f4f9;
+  padding:1px 6px; border-radius:5px;
+}
+label.f{display:block; margin-bottom:12px}
+label.f > span{display:block; font-size:12.5px; color:var(--sub); margin-bottom:5px}
+label.f > span em{font-style:normal; color:var(--mute); font-size:11.5px}
+input[type=text],input[type=number],select,textarea{
+  width:100%; border:1px solid var(--line); border-radius:7px; padding:8px 10px;
+  font:inherit; color:var(--ink); background:#fff;
+}
+input:focus,select:focus,textarea:focus{outline:2px solid #d7e3ff; border-color:#a9c2ff}
+textarea{resize:vertical; min-height:92px; line-height:1.62}
+.unit{position:relative}
+.unit i{
+  position:absolute; right:10px; top:50%; transform:translateY(-50%);
+  font-style:normal; font-size:12px; color:var(--mute); pointer-events:none;
+}
+.hintline{font-size:12px; color:var(--mute); margin-top:6px; line-height:1.5}
+
+/* ── 打分 ── */
+.score{border-top:1px solid var(--line); padding:10px 0; display:grid;
+  grid-template-columns:1fr 132px 34px; gap:10px; align-items:center}
+.score:first-of-type{border-top:0}
+.score .nm{font-size:13px}
+.score .nm i{display:block; font-style:normal; font-size:11.5px; color:var(--mute); margin-top:1px}
+.score input[type=range]{width:100%; accent-color:var(--accent)}
+.score .val{font-variant-numeric:tabular-nums; font-weight:650; text-align:right; color:var(--accent)}
+.wbadge{font-size:11px; padding:1px 5px; border-radius:4px; background:#f1f4f9; color:var(--mute); margin-left:6px}
+
+.gates{display:grid; gap:8px}
+.gate{display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center;
+  padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:#fbfcfe}
+.gate .q{font-size:13px}
+.gate .q i{display:block; font-style:normal; font-size:11.5px; color:var(--mute); margin-top:2px}
+.seg{display:flex; border:1px solid var(--line); border-radius:7px; overflow:hidden; background:#fff}
+.seg button{border:0; background:#fff; padding:5px 11px; font-size:12.5px; color:var(--sub); border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent); color:#fff}
+.seg button.on[data-v="no"]{background:var(--danger)}
+.seg button.on[data-v="unk"]{background:var(--warn)}
+
+/* ── 结果块 ── */
+.res{border:1px solid var(--line); border-radius:var(--r); background:#fff;
+  margin-top:16px; overflow:hidden}
+.res .rh{padding:12px 18px; border-bottom:1px solid var(--line); background:#fafcff;
+  display:flex; align-items:center; justify-content:space-between}
+.res .rh b{font-size:13.5px}
+.res .rh span{font-size:12px; color:var(--mute)}
+.res .rb{padding:16px 18px}
+
+.kpi{display:grid; grid-template-columns:repeat(4,1fr); gap:12px}
+.kpi .k{border:1px solid var(--line); border-radius:9px; padding:12px 14px; background:#fbfcfe}
+.kpi .k .lb{font-size:11.5px; color:var(--mute)}
+.kpi .k .vv{font-size:23px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:3px; letter-spacing:-.3px}
+.kpi .k .sub{font-size:11.5px; color:var(--sub); margin-top:2px}
+.kpi .k.good .vv{color:var(--ok)}
+.kpi .k.bad .vv{color:var(--danger)}
+
+table.t{width:100%; border-collapse:collapse; font-size:13px}
+table.t th,table.t td{padding:8px 10px; border-bottom:1px solid var(--line); text-align:right}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t th{font-size:11.5px; color:var(--mute); font-weight:600; background:#fafcff}
+table.t td{font-variant-numeric:tabular-nums}
+table.t tr.sum td{font-weight:650; background:#fafcff}
+table.t tr.diff td{font-weight:650; color:var(--ok)}
+
+.quad{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px}
+.quad .q{border:1px solid var(--line); border-radius:9px; padding:11px 14px; background:#fbfcfe; opacity:.5}
+.quad .q.hit{opacity:1; border-color:var(--accent); background:var(--accent-soft)}
+.quad .q b{font-size:12.5px; display:block; margin-bottom:3px}
+.quad .q span{font-size:11.5px; color:var(--sub); line-height:1.45}
+
+.flag{display:flex; gap:8px; align-items:flex-start; padding:10px 12px; border-radius:8px;
+  font-size:13px; margin-bottom:8px; line-height:1.55}
+.flag.red{background:var(--danger-soft); color:#7a1a13}
+.flag.amber{background:var(--warn-soft); color:#7a4306}
+.flag.green{background:var(--ok-soft); color:#0b5c45}
+.flag b{flex:none}
+
+.poc{display:grid; gap:12px}
+.poc .p{border-left:3px solid var(--accent); padding:2px 0 2px 14px}
+.poc .p b{font-size:13px; display:block; margin-bottom:3px}
+.poc .p p{margin:0; font-size:13px; color:var(--sub); line-height:1.6}
+
+.footbar{display:flex; justify-content:space-between; align-items:center; margin-top:22px;
+  padding-top:16px; border-top:1px solid var(--line)}
+.footbar .lf{font-size:12.5px; color:var(--mute)}
+.btn{border:1px solid var(--line); background:#fff; padding:8px 16px; border-radius:8px; font-size:13.5px}
+.btn:hover{border-color:#c6d2e2}
+.btn.pri{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+.btn.pri:hover{background:#1a4fd8}
+.btn:disabled{opacity:.45; cursor:not-allowed}
+
+/* ── 弹层 ── */
+.mask{position:fixed; inset:0; background:rgba(16,26,40,.42); display:none; z-index:60;
+  align-items:center; justify-content:center; padding:24px}
+.mask.on{display:flex}
+.dlg{background:#fff; border-radius:12px; width:min(860px,100%); max-height:86vh;
+  display:flex; flex-direction:column; overflow:hidden}
+.dlg .dh{padding:14px 18px; border-bottom:1px solid var(--line); display:flex;
+  align-items:center; justify-content:space-between}
+.dlg .dh b{font-size:14.5px}
+.dlg .db{padding:18px; overflow:auto; background:#fbfcfe}
+.dlg pre{margin:0; font:12.5px/1.75 "Consolas","Courier New",monospace; white-space:pre-wrap;
+  color:#28323f}
+.dlg .df{padding:12px 18px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px}
+.toast{position:fixed; left:50%; bottom:32px; transform:translateX(-50%) translateY(20px);
+  background:#16202e; color:#fff; padding:9px 16px; border-radius:8px; font-size:13px;
+  opacity:0; transition:.25s; z-index:90; pointer-events:none}
+.toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
+@media (max-width:900px){
+  /* 顶部：品牌一行、按钮一行。
+     原来 header 写死 height:56px 且不换行，窄屏下三个按钮被压成竖排，
+     最右边的「导出执行摘要」直接被裁出屏幕。 */
+  header{
+    height:auto; flex-wrap:wrap; gap:8px;
+    position:static; padding:10px 12px;
+  }
+  header .brand{flex:1 1 100%; font-size:14.5px; line-height:1.55; display:block}
+  header .brand small{display:block; margin-top:2px; font-size:11px}
+  header .acts{width:100%; display:flex; gap:6px}
+  header .acts button{flex:1; white-space:nowrap; font-size:12.5px; padding:9px 4px}
+
+  /* 导航：变成可换行的胶囊，不再一个人占满整个首屏 */
+  .shell{grid-template-columns:1fr}
+  .side{
+    position:static; height:auto; border-right:0;
+    border-bottom:1px solid var(--line); padding:12px;
+  }
+  .side .navitem{
+    display:inline-flex; align-items:center; gap:7px;
+    width:auto; padding:8px 11px; margin:0 6px 7px 0;
+    border-radius:9px; white-space:nowrap; font-size:12.5px;
+  }
+  .side .navitem small{display:none}
+  .side .navitem .no{font-size:11px}
+
+  /* 打分项：名字占一行，滑块吃满宽度。原来固定 132px，拇指按不准 */
+  .score{grid-template-columns:1fr 38px; row-gap:8px}
+  .score .nm{grid-column:1 / -1}
+  .score input[type=range]{width:100%; height:30px}
+
+  /* 导航横向滚动：6 个 tab 只占一行，不再堆成三行把首屏吃掉 */
+  .navwrap{display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch}
+  .navwrap::-webkit-scrollbar{height:3px}
+  .side .navitem{margin:0; flex:0 0 auto}
+
+  /* 署名：手机上收成一行，桌面保留全文 */
+  .about-full{display:none !important}
+  .about-lead{display:block !important}
+
+  .grid2,.grid3,.kpi,.quad{grid-template-columns:1fr}
+  .plead{font-size:13px}
+}
+/* 打印：只留内容。导航、按钮、弹层一律不印，否则客户拿到的是一叠带按钮的废纸 */
+@media print{
+  header, .side, .footbar, .toast, .mask{ display:none !important }
+  .shell{ grid-template-columns:1fr !important }
+  main{ padding:0 !important }
+  .panel{ box-shadow:none !important; break-inside:avoid }
+  .card, .res{ break-inside:avoid }
+  a{ color:#000 !important; text-decoration:none }
+  body{ background:#fff !important }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">AI 场景交付前诊断台 <small>售前 · 该不该做 / 多久回本 / 怎么验收</small></div>
+  <div class="acts">
+    <button id="btnSample">载入真实案例</button>
+    <button id="btnReset">清空</button>
+    <button id="btnExport" class="primary">导出执行摘要</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="side">
+   <div class="navwrap">
+    <button class="navitem on" data-go="1"><span class="no">01</span><span>客户与场景<br><small style="font-size:11.5px;color:var(--mute)">先问清现状，不急着给方案</small></span></button>
+    <button class="navitem" data-go="2"><span class="no">02</span><span>场景体检<br><small style="font-size:11.5px;color:var(--mute)">九维打分 + 六道一票否决</small></span></button>
+    <button class="navitem" data-go="3"><span class="no">03</span><span>ROI 三段式<br><small style="font-size:11.5px;color:var(--mute)">现状成本 / 上线成本 / 回本期</small></span></button>
+    <button class="navitem" data-go="4"><span class="no">04</span><span>POC 与验收<br><small style="font-size:11.5px;color:var(--mute)">怎么证明有用，怎么止损</small></span></button>
+    <button class="navitem" data-go="5"><span class="no">05</span><span>合规与交付边界<br><small style="font-size:11.5px;color:var(--mute)">数据能不能出境、谁负责</small></span></button>
+    <button class="navitem" data-go="6"><span class="no">06</span><span>方案对比与决策链<br><small style="font-size:11.5px;color:var(--mute)">为什么是这套、谁签字</small></span></button>
+   </div>
+
+    <div class="sidebox">
+      <h4>当前结论</h4>
+      <div id="sideVerdict"><span class="verdict-tag v-none">待评估</span></div>
+      <div class="verdict-note" id="sideNote">填完前两步才会出结论。</div>
+    </div>
+
+    <div class="sidebox about" style="margin-top:14px">
+      <h4>谁做的 · 为什么做</h4>
+      <div class="about-lead" style="display:none;font-size:12px;line-height:1.7;color:var(--sub)">李泽阳 · 三年 ToB 项目，报价到回款全程自己跟。详见 README。</div>
+      <div class="about-full" style="font-size:11.5px;line-height:1.8;color:var(--mute)">
+        李泽阳。三年 ToB 项目，报价、签约、交付验收、回款全程自己跟。
+        <br><br>
+        起因很具体：见过太多「POC 演示很漂亮、上线三个月没人用」的项目，
+        复盘下来死因基本不在模型，在<b>选错场景、算错账、没找到能签字的人</b>。
+        所以把这三件事做成能摆在客户面前逐条对的表格。
+        <br><br>
+        判断标准的出处都能追到公开来源：MIT NANDA 2025-07、Gartner 2025、
+        2024 年加拿大航空聊天机器人判例。
+      </div>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- ══════ 01 客户与场景 ══════ -->
+    <section class="panel on" id="p1">
+      <div class="ptitle"><h2>客户与场景</h2><span class="hint">第 1 步 · 现场可填，10 分钟出初判</span></div>
+      <p class="plead">这一步不问客户「你想做什么功能」，只问三件事：现在谁在做、花多少时间、错一次亏多少。没有这三个数，后面的 ROI 全是编的。</p>
+
+      <div class="card">
+        <h3>客户档案 <span class="tag">决定后面合规判定</span></h3>
+        <div class="grid2">
+          <label class="f"><span>客户 / 项目名称</span>
+            <input type="text" id="clientName" placeholder="例：某杭州留学服务机构（B 端渠道为主）"></label>
+          <label class="f"><span>所属行业</span>
+            <select id="industry" aria-label="所属行业">
+              <option value="edu">教育服务 / 留学研学</option>
+              <option value="mfg">制造业</option>
+              <option value="ecom">跨境电商 / 消费品</option>
+              <option value="fin">金融 / 保险</option>
+              <option value="med">医疗健康</option>
+              <option value="other">其他 B 端服务</option>
+            </select></label>
+        </div>
+        <label class="f" style="margin-bottom:0"><span>客户原话：他说的痛点是什么 <em>（只记他说的，不加你的解释）</em></span>
+          <textarea id="sceneText" placeholder="例：销售拿到客户口述需求后要手工写方案，一份两小时，报价靠经验估，改三五轮才能定稿，旺季根本忙不过来。"></textarea></label>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>现状基线 <span class="tag">这三个数决定 ROI 真假</span></h3>
+        <div class="grid3">
+          <label class="f"><span>参与这件事的人数</span>
+            <div class="unit"><input type="number" id="headcount" value="" min="0" step="1"><i>人</i></div></label>
+          <label class="f"><span>人均月薪 <em>（含社保，按全成本算）</em></span>
+            <div class="unit"><input type="number" id="salary" value="" min="0" step="500"><i>元</i></div></label>
+          <label class="f"><span>这件事占他们工时的比例</span>
+            <div class="unit"><input type="number" id="ratio" value="" min="0" max="100" step="5"><i>%</i></div></label>
+        </div>
+        <div class="grid3">
+          <label class="f" style="margin-bottom:0"><span>每月处理单量</span>
+            <div class="unit"><input type="number" id="volume" value="" min="0" step="1"><i>单/月</i></div></label>
+          <label class="f" style="margin-bottom:0"><span>出错的概率 <em>（返工、报价错、漏项）</em></span>
+            <div class="unit"><input type="number" id="errRate" value="" min="0" max="100" step="1"><i>%</i></div></label>
+          <label class="f" style="margin-bottom:0"><span>错一次的代价 <em>（返工工时+毛利损失）</em></span>
+            <div class="unit"><input type="number" id="errCost" value="" min="0" step="500"><i>元</i></div></label>
+        </div>
+        <div class="hintline">提示：如果客户答不出「错一次亏多少」，就先用「重做一遍的工时 × 时薪」估，并在方案里标成待确认。</div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>收益侧 <span class="tag">老板要的不是省钱，是多赚</span></h3>
+        <div class="grid3">
+          <label class="f"><span>年新增线索 / 询盘量</span>
+            <div class="unit"><input type="number" id="leads" value="" min="0" step="10"><i>条/年</i></div></label>
+          <label class="f"><span>当前赢单率</span>
+            <div class="unit"><input type="number" id="winNow" value="" min="0" max="100" step="1"><i>%</i></div></label>
+          <label class="f"><span>上线后预期赢单率</span>
+            <div class="unit"><input type="number" id="winNew" value="" min="0" max="100" step="1"><i>%</i></div></label>
+        </div>
+        <div class="grid2">
+          <label class="f" style="margin-bottom:0"><span>平均客单价</span>
+            <div class="unit"><input type="number" id="ticket" value="" min="0" step="1000"><i>元</i></div></label>
+          <label class="f" style="margin-bottom:0"><span>毛利率 <em>（只算毛利，不算营收）</em></span>
+            <div class="unit"><input type="number" id="margin" value="" min="0" max="100" step="1"><i>%</i></div></label>
+        </div>
+        <div class="hintline">赢单率提升必须有依据：响应速度从 2 天到 4 小时、方案能当天给到决策人。没有依据就填 0，宁可算小不算大。</div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>投入侧 <span class="tag">含一次性与每年</span></h3>
+        <div class="grid3">
+          <label class="f"><span>开发 / 实施费 <em>（一次性）</em></span>
+            <div class="unit"><input type="number" id="devCost" value="" min="0" step="10000"><i>元</i></div></label>
+          <label class="f"><span>知识库清洗 / 数据准备 <em>（一次性）</em></span>
+            <div class="unit"><input type="number" id="cleanCost" value="" min="0" step="5000"><i>元</i></div></label>
+          <label class="f"><span>年运维 / 服务费</span>
+            <div class="unit"><input type="number" id="opsCost" value="" min="0" step="5000"><i>元/年</i></div></label>
+        </div>
+        <div class="grid2" style="margin-bottom:0">
+          <label class="f" style="margin-bottom:0"><span>单份推理成本 <em>（大模型调用摊到每单）</em></span>
+            <div class="unit"><input type="number" id="inferUnit" value="" min="0" step="0.1"><i>元/单</i></div></label>
+          <label class="f" style="margin-bottom:0"><span>上线后仍需人工复核的工时占比</span>
+            <div class="unit"><input type="number" id="reviewRatio" value="" min="0" max="100" step="5"><i>%</i></div></label>
+        </div>
+        <div class="hintline">复核比例填 0 的，基本都是没做过的人。售前给客户的数字要能兑现：写 30% 就是 30%。</div>
+      </div>
+
+      <div class="footbar">
+        <span class="lf">数据只存在本机浏览器，不上传。</span>
+        <button class="btn pri" data-go="2">下一步：场景体检 →</button>
+      </div>
+    </section>
+
+    <!-- ══════ 02 场景体检 ══════ -->
+    <section class="panel" id="p2">
+      <div class="ptitle"><h2>场景体检</h2><span class="hint">第 2 步 · 这里的价值是敢说「不做」</span></div>
+      <p class="plead">MIT 2025 年 7 月那份报告（深访 52 家组织、300 个公开项目）给了一个漏斗：评估过 AI 工具的组织 60%，走到 POC 的 20%，真正上生产的 <b>5%</b>。Gartner 的数是至少 30% 的 GenAI 项目在 POC 后被放弃，死因四条——数据质量、风控不足、成本上升、价值不清。<br><b>选错场景是主要死因，所以这一页不是打分表，是刹车。</b></p>
+
+      <div class="hintline" style="margin-bottom:14px">
+        <b>这些分是跟客户一起打的，不是你替他打。</b>客户自己说「数据就绪度 3 分」，你才知道他心里的基线在哪；你自己估 3 分，他当场不同意——那正好是这场谈话的入口，别急着说服他。
+      </div>
+
+      <div class="card">
+        <h3>业务价值 <span class="tag">加权 20/30/10/25/15</span></h3>
+        <div id="bvList"></div>
+        <div class="hintline" style="margin-top:12px">
+          <b>权重按「能不能变成财务认的账」排，不按技术重要性排。</b>
+          收入 / 成本影响给 30，因为它是客户财务唯一会签字的那个数；见效速度给 25，因为 POC 拖过一年，预算窗口一过就没人记得这个项目；差异化只给 10——立项理由可以是省钱，不必是技术壁垒，把差异化抬太高，会把「省钱但不新鲜」的好场景筛掉。
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>技术可行性 <span class="tag">数据就绪度是硬门槛</span></h3>
+        <div id="tfList"></div>
+        <details style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+          <summary style="cursor:pointer;font-size:12.5px;color:var(--accent);font-weight:600">数据就绪度怎么核（五个是非问，答不上三个就是 1–2 分）</summary>
+          <ul style="margin:10px 0 0 18px;font-size:12.5px;line-height:1.95;color:var(--mute)">
+            <li>要用的数据，今天就能从系统里导出来吗？<b>导一次给他看</b>，不看演示不算。</li>
+            <li>同一份信息在两个系统里，字段对得上吗？</li>
+            <li>历史数据里有明确的「正确答案」吗？<b>没有标注就没有基线</b>，POC 也没法判。</li>
+            <li>数据 owner 是谁？他知道这份数据要拿来做 AI 吗？</li>
+            <li>里面有敏感字段吗？脱敏规则谁定、谁签字？</li>
+          </ul>
+          <div class="hintline" style="margin-top:8px">这五个问题答不上来，后面 ROI 里所有「提升 X%」都是空中楼阁——因为没有基线可对照。</div>
+        </details>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>风险旗标 <span class="tag">任一 ≥4 分直接挂红旗，不参与排序</span></h3>
+        <div id="rkList"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>六道一票否决 <span class="tag">任一「否」→ 不投开发费</span></h3>
+        <div class="gates" id="gateList"></div>
+        <div class="hintline">这六条不是流程形式。开发 6 个月后在上线前被合规否掉，是 90% 完成度死亡的标准姿势。</div>
+      </div>
+
+      <div class="res">
+        <div class="rh"><b>体检结论</b><span>按当前打分实时计算</span></div>
+        <div class="rb" id="gateOut"></div>
+      </div>
+
+      <div class="footbar">
+        <button class="btn" data-go="1">← 返回</button>
+        <button class="btn pri" data-go="3">下一步：ROI 测算 →</button>
+      </div>
+    </section>
+
+    <!-- ══════ 03 ROI ══════ -->
+    <section class="panel" id="p3">
+      <div class="ptitle"><h2>ROI 三段式</h2><span class="hint">第 3 步 · 客户能省多少 + 能多赚多少</span></div>
+      <p class="plead">老板不问「开发费多少」，问「几个月回本」。所以这里把账拆成三段：不做要花多少钱、做了要花多少钱、差额多久把投入赚回来。全部按年算。</p>
+
+      <div class="res" style="margin-top:0">
+        <div class="rh"><b>三段式测算</b><span>改第 1 步任意数字，这里实时重算</span></div>
+        <div class="rb" id="roiOut"></div>
+      </div>
+
+      <div class="res">
+        <div class="rh"><b>三年总拥有成本（TCO）</b><span>含一次性与每年</span></div>
+        <div class="rb" id="tcoOut"></div>
+      </div>
+
+      <div class="footbar">
+        <button class="btn" data-go="2">← 返回</button>
+        <button class="btn pri" data-go="4">下一步：POC 与验收 →</button>
+      </div>
+    </section>
+
+    <!-- ══════ 04 POC ══════ -->
+    <section class="panel" id="p4">
+      <div class="ptitle"><h2>POC 与验收</h2><span class="hint">第 4 步 · 怎么证明有用，做不成怎么停</span></div>
+      <p class="plead">没有验收标准的 POC，最后一定变成「供应商说行就行」。这一页把范围、测试集、基线、阈值、止损、里程碑全部写死，双方签字才开工。<br>
+      <b>下面七段里，测试集条数、复核比例是跟着第 1 步算出来的；「范围」那一段是模板，必须按你的客户改。</b></p>
+
+      <div class="card">
+        <h3>POC 计划书 <span class="tag">自动生成，可改</span></h3>
+        <div class="poc" id="pocOut"></div>
+      </div>
+
+      <div class="res">
+        <div class="rh"><b>验收指标对照</b><span>三个指标，必须可测</span></div>
+        <div class="rb" id="pocKpi"></div>
+      </div>
+
+      <div class="footbar">
+        <button class="btn" data-go="3">← 返回</button>
+        <button class="btn pri" data-go="5">下一步：合规与边界 →</button>
+      </div>
+    </section>
+
+    <!-- ══════ 05 合规 ══════ -->
+    <section class="panel" id="p5">
+      <div class="ptitle"><h2>合规与交付边界</h2><span class="hint">第 5 步 · 老板最怕的不是效果差，是上新闻</span></div>
+      <p class="plead">这一步决定部署方式和合同条款。数据能不能出境、有没有未成年人信息、出事谁负责，必须在报价之前说清楚，不是上线之前。</p>
+
+      <div class="card">
+        <h3>本场景涉及的数据类型 <span class="tag">按实际勾选</span></h3>
+        <div id="dataList" style="display:grid; gap:8px"></div>
+      </div>
+
+      <div class="res">
+        <div class="rh"><b>合规判定与部署建议</b><span>依据勾选结果</span></div>
+        <div class="rb" id="compOut"></div>
+      </div>
+
+      <div class="res">
+        <div class="rh"><b>交付边界（写进合同的范围声明）</b><span>防扯皮</span></div>
+        <div class="rb" id="scopeOut"></div>
+      </div>
+
+      <div class="footbar">
+        <button class="btn" data-go="4">← 返回</button>
+        <button class="btn pri" data-go="6">下一步：方案对比 →</button>
+      </div>
+    </section>
+
+    <!-- ══════ 06 方案对比与决策链 ══════ -->
+    <section class="panel" id="p6">
+      <div class="ptitle"><h2>方案对比与决策链</h2><span class="hint">第 6 步 · 技术对了、人没打通，一样白做</span></div>
+      <p class="plead">售前最容易犯的错：方案讲得越漂亮，越没人敢拍板。这一步只回答两个问题——<b>为什么不用现成的</b>、<b>要过几个人的手</b>。MIT 那份报告里有一条很硬：外部合作的成功率是内部自建的两倍，因为自建缺的不是技术，是「有人对结果负责」。</p>
+
+      <div class="card">
+        <h3>四条路对比 <span class="tag">「不做」必须摆上桌</span></h3>
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+          <thead>
+            <tr style="text-align:left;color:var(--mute);border-bottom:1px solid var(--line)">
+              <th style="padding:7px 6px">方案</th><th style="padding:7px 6px">一次性</th>
+              <th style="padding:7px 6px">年运营</th><th style="padding:7px 6px">上手</th>
+              <th style="padding:7px 6px">数据边界</th><th style="padding:7px 6px">适配度</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid var(--line)">
+              <td style="padding:7px 6px"><b>不改（现状）</b></td><td>0</td>
+              <td id="cKeepCost">41 万</td><td>—</td><td>—</td><td>0%</td>
+            </tr>
+            <tr style="border-bottom:1px solid var(--line)">
+              <td style="padding:7px 6px">买现成 SaaS</td><td>0</td>
+              <td>3–8 万/年</td><td>1–2 周</td><td>数据出内网</td><td>50–60%</td>
+            </tr>
+            <tr style="border-bottom:1px solid var(--line)">
+              <td style="padding:7px 6px">低代码 + 模型 API</td><td>8–15 万</td>
+              <td>5–8 万</td><td>4–8 周</td><td>可私有化</td><td>70–80%</td>
+            </tr>
+            <tr style="border-bottom:1px solid var(--line);background:rgba(37,99,235,.05)">
+              <td style="padding:7px 6px"><b>定制开发（本方案）</b></td><td id="cBuildOnce">21 万</td>
+              <td id="cBuildRun">7 万</td><td>10–12 周</td><td>完全内网</td><td>90–95%</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="hintline">这张表的作用不是证明「定制最划算」，是证明<b>你算过别的路</b>。客户问「为什么不买现成的」，答不上来，后面所有数字都不可信。<br>
+      <b>口径</b>：SaaS 与低代码那两行的价格是行业量级判断，<b>不是报价单</b>；真报价必须按客户实际功能范围重算。「不改」那一列接的是第 3 步的现状年成本。</div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>决策链 <span class="tag">按实际接触情况选</span></h3>
+        <div id="dmList" style="display:grid; gap:10px"></div>
+        <div class="hintline">B2B 项目死得最多的地方不是方案不行，是<b>该签字的人没被找过</b>。业务点头、钱没批；IT 说不行、直接清零。</div>
+      </div>
+
+      <div class="res">
+        <div class="rh"><b>能不能进报价</b><span>依据决策链状态</span></div>
+        <div class="rb" id="dmOut"></div>
+      </div>
+
+      <div class="footbar">
+        <button class="btn" data-go="5">← 返回</button>
+        <button class="btn pri" id="btnExport3">导出执行摘要</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="mask" id="mask">
+  <div class="dlg">
+    <div class="dh"><b>一页纸执行摘要</b><button class="btn" id="btnCloseDlg">关闭</button></div>
+    <div class="db"><pre id="mdOut"></pre></div>
+    <div class="df">
+      <button class="btn" id="btnDownload">下载 .md</button>
+      <button class="btn pri" id="btnCopy">复制全文</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+/* ══════════════ 状态 ══════════════ */
+const S = {
+  bv: { align:3, money:3, diff:2, speed:3, sponsor:3 },
+  tf: { data:3, model:4, integ:3, team:2, reg:4 },
+  rk: { privacy:3, bias:2, comp:3, rep:2 },
+  gates: { legal:"unk", metric:"unk", sponsor:"unk", precheck:"unk", manual:"unk", stop:"unk" },
+  data: { minor:false, id:false, health:false, cross:false, payment:false, internal:false },
+  dm: { biz:"unk", money:"unk", it:"unk", legal:"unk", boss:"unk" }
+};
+
+const BV_DEF = [
+  ["align","战略对齐","某部门自己想要 ↔ 董事会级优先事项",20],
+  ["money","收入 / 成本影响","说不清数字 ↔ 财务愿意签字认的数",30],
+  ["diff","差异化","大家都会有的标配 ↔ 能形成壁垒",10],
+  ["speed","见效速度","12 个月以上 ↔ 3 个月内可见",25],
+  ["sponsor","高管赞助","只有热情，没预算权 ↔ 能直接批扩容",15]
+];
+const TF_DEF = [
+  ["data","数据就绪度","数据不存在 / 拿不到 ↔ 今天就有、干净、可访问",0],
+  ["model","模型成熟度","研究级问题 ↔ 有成熟架构可复用",0],
+  ["integ","集成复杂度","要动核心账务系统 ↔ 单系统内闭环",0],
+  ["team","团队承接能力","每一步都要外包 ↔ 内部有人能接手",0],
+  ["reg","监管约束强度","面向客户的受监管决策 ↔ 内部工具",0]
+];
+const RK_DEF = [
+  ["privacy","数据隐私","学生 / 客户身份、联系方式、成绩单"],
+  ["bias","模型偏见","影响对人做评价或分档"],
+  ["comp","合规复杂度","跨境、持牌、未成年人"],
+  ["rep","声誉损失","对外可见的错误话术或报价"]
+];
+const GATE_DEF = [
+  ["legal","数据在法律上能不能用、伦理上该不该用","合同条款、同意范围、跨境规则的书面确认",["是","否","未确认"]],
+  ["metric","业务方是否事先承诺了可衡量的成功指标","事前不认指标，事后一定会被重新解释",["是","否","未确认"]],
+  ["sponsor","有没有一个有预算权的执行赞助人","只有热情没有预算权，那叫工作坊",["是","否","未确认"]],
+  ["precheck","法务 / 合规是否已预审","开发前 30 分钟很便宜，上线前被否很贵",["是","否","未确认"]],
+  ["manual","前 6 个月有没有人工兜底方案","出错时有人接得住",["是","否","未确认"]],
+  ["stop","有没有明确的止损条件","任何一条触发就缩范围或停",["是","否","未确认"]]
+];
+const DATA_DEF = [
+  ["minor","未成年人信息","未满 14 周岁属敏感个人信息，需监护人单独同意"],
+  ["id","身份证 / 护照 / 证件号","敏感个人信息"],
+  ["health","健康 / 医疗 / 饮食禁忌","敏感个人信息"],
+  ["cross","需要传给境外机构","涉及数据出境"],
+  ["payment","支付 / 银行 / 合同金额","财务数据，需权限分级"],
+  ["internal","内部员工薪酬 / 绩效","员工个人信息"]
+];
+
+/* ══════════════ 工具 ══════════════ */
+const $  = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const N  = id => { const v = parseFloat($("#"+id).value); return isFinite(v) ? v : 0; };
+const money = n => {
+  if (!isFinite(n)) return "—";
+  const a = Math.abs(n);
+  if (a >= 1e8) return (n/1e8).toFixed(2).replace(/\.00$/,"") + " 亿";
+  if (a >= 1e4) return (n/1e4).toFixed(1).replace(/\.0$/,"") + " 万";
+  return Math.round(n).toLocaleString("zh-CN");
+};
+const pct = n => (isFinite(n) ? n.toFixed(1) : "—") + "%";
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("on"), 1900);
+}
+
+/* ══════════════ 本机存档 ══════════════ */
+/* 页脚写着「数据只存在本机浏览器，不上传」。
+   2026-12-01 之前这句话是假的——一个字节都没存，刷新就全丢。
+   现在真存 localStorage，这句话才名副其实。 */
+const LSK = "ai-presale-desk-v1";
+let _saveTimer = null;
+function save(){
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(()=>{
+    const o = {v:1, f:{}, s:{bv:S.bv, tf:S.tf, rk:S.rk, gates:S.gates, data:S.data, dm:S.dm}};
+    $$("#p1 input, #p1 select, #p1 textarea").forEach(el=>{ if(el.id) o.f[el.id]=el.value; });
+    try{ localStorage.setItem(LSK, JSON.stringify(o)); }catch(e){}
+  }, 350);
+}
+function load(){
+  let o=null;
+  try{ o = JSON.parse(localStorage.getItem(LSK) || "null"); }catch(e){ o=null; }
+  if(!o || o.v!==1) return false;
+  let hit=false;
+  Object.entries(o.f||{}).forEach(([k,v])=>{
+    const el=$("#"+k); if(el && v!=="" && v!==null && v!==undefined){ el.value=v; hit=true; }
+  });
+  if(o.s){
+    ["bv","tf","rk","gates","data","dm"].forEach(k=>{ if(o.s[k]) Object.assign(S[k], o.s[k]); });
+    hit=true;
+  }
+  return hit;
+}
+
+/* ══════════════ 打分渲染 ══════════════ */
+function renderScores(){
+  $("#bvList").innerHTML = BV_DEF.map(([k,nm,tip,w])=>`
+    <div class="score">
+      <div class="nm">${nm}<span class="wbadge">权重 ${w}%</span><i>${tip}</i></div>
+      <input type="range" min="1" max="5" step="1" value="${S.bv[k]}" data-bv="${k}" aria-label="${nm}">
+      <div class="val" data-vbv="${k}">${S.bv[k]}</div>
+    </div>`).join("");
+
+  $("#tfList").innerHTML = TF_DEF.map(([k,nm,tip])=>`
+    <div class="score">
+      <div class="nm">${nm}<i>${tip}</i></div>
+      <input type="range" min="1" max="5" step="1" value="${S.tf[k]}" data-tf="${k}" aria-label="${nm}">
+      <div class="val" data-vtf="${k}">${S.tf[k]}</div>
+    </div>`).join("");
+
+  $("#rkList").innerHTML = RK_DEF.map(([k,nm,tip])=>`
+    <div class="score">
+      <div class="nm">${nm}<i>${tip}</i></div>
+      <input type="range" min="1" max="5" step="1" value="${S.rk[k]}" data-rk="${k}" aria-label="${nm}">
+      <div class="val" data-vrk="${k}" style="color:${S.rk[k]>=4?"var(--danger)":"var(--accent)"}">${S.rk[k]}</div>
+    </div>`).join("");
+
+  $("#gateList").innerHTML = GATE_DEF.map(([k,q,tip,opts])=>`
+    <div class="gate">
+      <div class="q">${q}<i>${tip}</i></div>
+      <div class="seg" data-gate="${k}" role="group" aria-label="${q}">
+        ${opts.map((o,i)=>`<button data-v="${["yes","no","unk"][i]}" class="${("yes,no,unk".split(",")[i]===S.gates[k])?"on":""}">${o}</button>`).join("")}
+      </div>
+    </div>`).join("");
+
+  $$("[data-bv]").forEach(el=>el.oninput = e=>{ S.bv[e.target.dataset.bv]=+e.target.value; syncScores(); update(); save(); });
+  $$("[data-tf]").forEach(el=>el.oninput = e=>{ S.tf[e.target.dataset.tf]=+e.target.value; syncScores(); update(); save(); });
+  $$("[data-rk]").forEach(el=>el.oninput = e=>{ S.rk[e.target.dataset.rk]=+e.target.value; syncScores(); update(); save(); });
+  $$("[data-gate] button").forEach(b=>b.onclick = e=>{
+    const g = e.target.closest("[data-gate]").dataset.gate;
+    S.gates[g] = e.target.dataset.v; syncScores(); update(); save();
+  });
+}
+
+/* 只同步显示值，绝不重建 DOM。
+   2026-12-01 修：原来 oninput 里直接调 renderScores()，整段 innerHTML 重写，
+   滑块节点当场被销毁 —— 鼠标还按着，元素已经没了。真人根本拖不动，
+   只能点一下跳一格。实测「旧节点还在? false / 焦点还在? false」。 */
+function syncScores(){
+  $$("[data-bv]").forEach(el=>{ const k=el.dataset.bv; el.value=S.bv[k];
+    const v=document.querySelector('[data-vbv="'+k+'"]'); if(v) v.textContent=S.bv[k]; });
+  $$("[data-tf]").forEach(el=>{ const k=el.dataset.tf; el.value=S.tf[k];
+    const v=document.querySelector('[data-vtf="'+k+'"]'); if(v) v.textContent=S.tf[k]; });
+  $$("[data-rk]").forEach(el=>{ const k=el.dataset.rk; el.value=S.rk[k];
+    const v=document.querySelector('[data-vrk="'+k+'"]');
+    if(v){ v.textContent=S.rk[k]; v.style.color = S.rk[k]>=4?"var(--danger)":"var(--accent)"; } });
+  $$("[data-gate]").forEach(seg=>{ const g=seg.dataset.gate;
+    seg.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.v===S.gates[g])); });
+}
+
+/* ══════════════ 决策链 ══════════════ */
+const DM_DEF = [
+  ["biz",   "业务 owner（天天用的人）", "他不点头，上线也是白上"],
+  ["money", "预算 owner（批钱的）",     "ROI 是给他看的那版"],
+  ["it",    "IT / 信息安全",            "他一句不行，前面全清零"],
+  ["legal", "法务 / 合规",              "数据出境、个人信息在这一关"],
+  ["boss",  "最终签字人",               "往往是预算 owner 的上级，别漏"]
+];
+const DM_Q = { unk:"未接触/未确认", yes:"已沟通·支持", mid:"已沟通·中立", no:"已沟通·反对" };
+
+function renderChain(){
+  $("#dmList").innerHTML = DM_DEF.map(([k,nm,tip])=>`
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 168px;gap:12px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe">
+      <span style="min-width:0"><b style="font-weight:600;font-size:13px;display:block">${nm}</b>
+      <i style="display:block;font-style:normal;font-size:11.5px;color:var(--mute);margin-top:2px">${tip}</i></span>
+      <select data-dm="${k}" aria-label="${nm}" style="width:100%;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff">
+        ${Object.entries(DM_Q).map(([v,t])=>`<option value="${v}" ${S.dm[k]===v?"selected":""}>${t}</option>`).join("")}
+      </select>
+    </div>`).join("");
+  $$("[data-dm]").forEach(el=>el.onchange = e=>{ S.dm[e.target.dataset.dm]=e.target.value; update(); save(); });
+}
+
+function chainState(){
+  const nm = k => DM_DEF.find(d=>d[0]===k)[1].split("（")[0];
+  return {
+    no : DM_DEF.filter(([k])=>S.dm[k]==="no").map(([k])=>nm(k)),
+    unk: DM_DEF.filter(([k])=>S.dm[k]==="unk").map(([k])=>nm(k)),
+    mid: DM_DEF.filter(([k])=>S.dm[k]==="mid").map(([k])=>nm(k)),
+    yes: DM_DEF.filter(([k])=>S.dm[k]==="yes").length
+  };
+}
+
+function renderChainOut(c){
+  const st = chainState();
+  // 2026-12-01 修：原来只判「未接触」，把「已沟通·中立」直接算进通过。
+  // 中立 = 见过面但没表态 = 没拿到承诺，比没见更危险（因为你会以为见过了）。
+  const open = st.unk.concat(st.mid);
+  let head, cls, body;
+
+  if(st.no.length){
+    head="先解决反对意见，别急着报价"; cls="bad";
+    body = st.no.join("、")+" 里有明确反对。现在递方案，等于把这个项目送给对方的拒绝理由。要么补他关心的那件事（通常是数据安全或责任划分），要么换一个他认的切口。";
+  } else if(open.length>=2){
+    head="决策链没打通，现在报价是盲投"; cls="bad";
+    body = "还有 "+open.length+" 个关键角色没落定："+open.join("、")
+         + (st.mid.length ? "。其中 "+st.mid.join("、")+" 是见过面但没表态——中立不算支持。" : "。")
+         + "B2B 项目最常见的死法不是方案不行，是该签字的人从头到尾没被找过。";
+  } else if(open.length===1){
+    head="差一个人，先补上"; cls="hold";
+    body = "只剩 "+open[0]+" 没落定" + (st.mid.length ? "（已沟通过，但当时是中立的，要拿到明确支持）" : "")
+         + "。报价前把这个人的立场搞清楚，否则前面谈的全可能被一句话否掉。";
+  } else {
+    head="人这一关过了，可以谈价格"; cls="good";
+    body = "五个角色都接触过、都给了明确支持。注意两件事：一是口头支持不算，最好让业务 owner 在 POC 范围上签个字，避免后期「这不是我要的」；二是人通了不等于能报价，第 5 步的合规方案还得先出来。";
+  }
+  $("#dmOut").innerHTML = `
+    <div class="flag ${cls}"><b>判</b><div><b>${head}</b><br>${body}</div></div>
+    <div class="kpi" style="margin-top:12px">
+      <div class="k ${st.yes===5?"good":"bad"}"><div class="lb">已接触·支持</div><div class="vv">${st.yes}<span style="font-size:12px;color:var(--mute)">/5</span></div></div>
+      <div class="k ${(st.unk.length+st.mid.length)?"bad":"good"}"><div class="lb">未落定</div><div class="vv">${st.unk.length+st.mid.length}</div><div class="sub">未接触 ${st.unk.length} / 中立 ${st.mid.length}</div></div>
+      <div class="k ${st.no.length?"bad":"good"}"><div class="lb">明确反对</div><div class="vv">${st.no.length}</div></div>
+      <div class="k"><div class="lb">前置结论</div><div class="vv" style="font-size:13px">${c.verdict}</div></div>
+    </div>`;
+}
+
+function renderData(){
+  $("#dataList").innerHTML = DATA_DEF.map(([k,nm,tip])=>`
+    <label style="display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe;cursor:pointer">
+      <input type="checkbox" data-data="${k}" ${S.data[k]?"checked":""} style="margin-top:3px;accent-color:var(--accent)">
+      <span><b style="font-weight:600;font-size:13px">${nm}</b>
+      <i style="display:block;font-style:normal;font-size:11.5px;color:var(--mute);margin-top:2px">${tip}</i></span>
+    </label>`).join("");
+  $$("[data-data]").forEach(el=>el.onchange = e=>{ S.data[e.target.dataset.data]=e.target.checked; update(); save(); });
+}
+
+/* ══════════════ 计算 ══════════════ */
+function calc(){
+  // 2026-12-01：min/max 只约束微调按钮，手打数字照样能进 -5 和 180%。
+  // 计算层先夹一遍，保证 ROI 永远不会被一个手误算崩。
+  const g0  = id => Math.max(0, N(id));
+  const pctIn = id => Math.min(100, Math.max(0, N(id)))/100;
+  const headcount = g0("headcount"), salary = g0("salary"), ratio = pctIn("ratio");
+  const volume = g0("volume"), errRate = pctIn("errRate"), errCost = g0("errCost");
+  const leads = g0("leads"), winNow = pctIn("winNow"), winNew = pctIn("winNew");
+  const ticket = g0("ticket"), margin = pctIn("margin");
+  const dev = g0("devCost"), clean = g0("cleanCost"), ops = g0("opsCost");
+  const inferUnit = g0("inferUnit"), review = pctIn("reviewRatio");
+
+  // ① 现状
+  const curLabor = headcount * salary * 12 * ratio;
+  const curErr   = volume * 12 * errRate * errCost;
+  const curTotal = curLabor + curErr;
+
+  // ② 上线后（年化，一次性按 3 年摊销）
+  const amort   = (dev + clean) / 3;
+  const infer   = volume * 12 * inferUnit;
+  const reviewL = curLabor * review;
+  const newTotal = amort + infer + reviewL + ops;
+
+  // ③ 差额
+  const saveCost = curTotal - newTotal;
+  const incOrders = Math.max(0, leads * (winNew - winNow));
+  const incProfit = incOrders * ticket * margin;
+  const netGain = saveCost + incProfit;
+  const upfront = dev + clean;
+
+  // 回本期用现金流口径：分子是全额一次性投入，分母就不能再扣摊销（否则双重计算）
+  const cashGain = curTotal - (infer + reviewL + ops) + incProfit;
+  const payback = cashGain > 0 ? upfront / (cashGain/12) : Infinity;
+
+  // 保守口径：假设收益侧（赢单率提升）完全不成立，只靠成本节省回本。
+  // 2026-12-01 加：收益侧占比往往超过一半，客户财务一定会问「凭什么信你会多签单」，
+  // 这一行就是答案——就算一分钱没多赚，靠省也能在 N 个月回本。
+  const costOnlyCash = curTotal - (infer + reviewL + ops);
+  const paybackCost = costOnlyCash > 0 ? upfront / (costOnlyCash/12) : Infinity;
+  const incomeShare = netGain > 0 ? incProfit / netGain : 0;
+
+  // 体检
+  const bv = BV_DEF.reduce((a,[k,,,w]) => a + S.bv[k]*w, 0) / 100;
+  const tf = Object.values(S.tf).reduce((a,b)=>a+b,0) / 5;
+  const redFlags = RK_DEF.filter(([k])=>S.rk[k]>=4).map(([,nm])=>nm);
+  const hardStop = Object.entries(S.gates).filter(([,v])=>v==="no").map(([k])=>GATE_DEF.find(g=>g[0]===k)[1]);
+  const unk = Object.entries(S.gates).filter(([,v])=>v==="unk").map(([k])=>GATE_DEF.find(g=>g[0]===k)[1]);
+
+  let quad, quadTxt;
+  if (bv>=3.5 && tf>=3.5)      { quad="BUILD NOW"; quadTxt="高价值、高可行，可以直接进 POC。"; }
+  else if (bv>=3.5)            { quad="INVEST TO ENABLE"; quadTxt="价值够，但数据或承接能力得先补，否则 POC 必翻。"; }
+  else if (tf>=3.5)            { quad="QUICK WINS"; quadTxt="好做但价值有限，适合当练手项目，不适合报销。"; }
+  else                          { quad="DEFER"; quadTxt="现在两个维度都不够，12–18 个月后再看。"; }
+
+  let verdict, vClass, vNote;
+  // 判断顺序：一票否决 > 体检分过低 > 风险红旗 > 待确认 > 通过
+  // （体检分过低必须排在红旗之前：场景本身不值钱时，就算合规做满也不该做）
+  if (hardStop.length) {
+    verdict = "不建议现在投开发费"; vClass="v-stop";
+    vNote = "一票否决未通过：" + hardStop.join("、") + "。先补条件，再谈方案。";
+  } else if (bv < 2.5 || tf < 2.5) {
+    verdict = "建议不做"; vClass="v-stop";
+    vNote = "体检分过低（价值 " + bv.toFixed(1) + " / 可行 " + tf.toFixed(1) + "）。换场景比硬做便宜，这一条要如实告诉客户。";
+  } else if (redFlags.length) {
+    verdict = "有条件推进"; vClass="v-hold";
+    vNote = "红旗：" + redFlags.join("、") + "。必须先出合规方案才能报价。";
+  } else if (unk.length) {
+    verdict = "待确认后推进"; vClass="v-hold";
+    vNote = unk.length + " 项前置条件未确认，POC 前必须落纸。";
+  } else {
+    verdict = "可以推进 POC"; vClass="v-build";
+    vNote = quad + "。价值 " + bv.toFixed(1) + " 分、可行 " + tf.toFixed(1) + " 分。";
+  }
+
+  return { curLabor, curErr, curTotal, amort, infer, reviewL, ops, newTotal,
+           saveCost, incOrders, incProfit, netGain, upfront, payback, cashGain,
+           costOnlyCash, paybackCost, incomeShare,
+           bv, tf, redFlags, hardStop, unk, quad, quadTxt, verdict, vClass, vNote,
+           volume, headcount, ticket, margin, ratio, review,
+           headcountRaw:headcount };
+}
+
+/* ══════════════ 渲染结论 ══════════════ */
+function update(){
+  const c = calc();
+
+  // 侧栏
+  $("#sideVerdict").innerHTML = `<span class="verdict-tag ${c.vClass}">${c.verdict}</span>`;
+  $("#sideNote").textContent = c.vNote;
+
+  // 体检输出
+  $("#gateOut").innerHTML = `
+    <div class="kpi">
+      <div class="k"><div class="lb">业务价值（加权）</div><div class="vv">${c.bv.toFixed(1)}<span style="font-size:12px;color:var(--mute)">/5</span></div></div>
+      <div class="k"><div class="lb">技术可行性</div><div class="vv">${c.tf.toFixed(1)}<span style="font-size:12px;color:var(--mute)">/5</span></div></div>
+      <div class="k ${c.hardStop.length?"bad":"good"}"><div class="lb">一票否决</div><div class="vv">${c.hardStop.length?"未过 "+c.hardStop.length+" 项":"全部通过"}</div><div class="sub">${c.unk.length} 项待确认</div></div>
+      <div class="k ${c.redFlags.length?"bad":"good"}"><div class="lb">风险红旗</div><div class="vv">${c.redFlags.length?c.redFlags.length+" 面":"无"}</div><div class="sub">${c.redFlags.join("、")||"—"}</div></div>
+    </div>
+    <div class="quad" style="margin-top:14px">
+      ${[["BUILD NOW","现在做：价值高、可行"],["INVEST TO ENABLE","先补基础：价值高、条件缺"],
+         ["QUICK WINS","练手：好做但价值有限"],["DEFER","缓：两个维度都不够"]]
+        .map(([k,d])=>`<div class="q ${c.quad===k?"hit":""}"><b>${k}</b><span>${d}</span></div>`).join("")}
+    </div>
+    <div style="margin-top:14px">
+      ${c.hardStop.length?`<div class="flag red"><b>否</b><div>一票否决未通过：${c.hardStop.join("；")}。任一条不成立都不该投开发费。</div></div>`:`<div class="flag green"><b>过</b><div>六道一票否决全部通过。</div></div>`}
+      ${c.redFlags.length?`<div class="flag red"><b>旗</b><div>风险红旗：${c.redFlags.join("、")}。先出合规方案，报价放后面。</div></div>`:`<div class="flag green"><b>净</b><div>无高风险红旗。</div></div>`}
+      ${c.unk.length?`<div class="flag amber"><b>待</b><div>待确认前置：${c.unk.join("；")}。</div></div>`:""}
+      <div class="flag ${(c.quad==="DEFER"||c.hardStop.length||c.redFlags.length)?"amber":"green"}"><b>判</b><div><b>${c.quad}</b> — ${c.quadTxt}${(c.hardStop.length||c.redFlags.length)?'<br><b>但这是理论象限位置。</b>上面的一票否决 / 红旗没清掉之前，不能拿这个结论去推 POC。':''}</div></div>
+    </div>`;
+
+  // ROI
+  const pbTxt = !isFinite(c.payback) ? "算不出（收益不为正）" : c.payback.toFixed(1)+" 个月";
+  const pbCostTxt = !isFinite(c.paybackCost) ? "算不出" : c.paybackCost.toFixed(1)+" 个月";
+  // 2026-12-01：没填基础数据时不再显示一排 0 —— 「0」和「还没填」是两件事，
+  // 混在一起会让人以为工具算出来是 0。
+  const noBase = !(N("headcount") > 0 && N("salary") > 0);
+
+  if (noBase) {
+    $("#roiOut").innerHTML = `
+      <div class="flag amber"><b>待</b><div><b>第 1 步还没填基础数据，这里先不算。</b><br>
+      至少需要「参与人数」+「人均月薪」两个数。只有这两个数进来，ROI 才是算出来的，不是编的。</div></div>`;
+    $("#tcoOut").innerHTML = `<div class="hintline">同上：先回第 1 步填人数与月薪。</div>`;
+  } else {
+  $("#roiOut").innerHTML = `
+    <div class="kpi">
+      <div class="k"><div class="lb">不做的年成本</div><div class="vv">${money(c.curTotal)}</div><div class="sub">折合 ${(N("salary")>0 ? (c.curTotal/(N("salary")*12)) : 0).toFixed(1)} 人全年成本 · 人力 ${money(c.curLabor)} + 返工 ${money(c.curErr)}</div></div>
+      <div class="k"><div class="lb">做了的年成本</div><div class="vv">${money(c.newTotal)}</div><div class="sub">摊销 + 推理 + 复核 + 运维</div></div>
+      <div class="k ${c.netGain>0?"good":"bad"}"><div class="lb">年净收益</div><div class="vv">${money(c.netGain)}</div><div class="sub">省 ${money(c.saveCost)} + 增 ${money(c.incProfit)}</div></div>
+      <div class="k ${isFinite(c.payback)&&c.payback<=12?"good":"bad"}"><div class="lb">回本期</div><div class="vv">${pbTxt}</div><div class="sub">现金流口径 · 一次性 ${money(c.upfront)}</div></div>
+    </div>
+
+    <table class="t" style="margin-top:16px">
+      <tr><th>项目</th><th>金额（元/年）</th><th>口径</th></tr>
+      <tr><td>① 现状人力成本</td><td>${money(c.curLabor)}</td><td>人数 × 月薪 × 12 × 占用比例</td></tr>
+      <tr><td>② 现状返工 / 出错损失</td><td>${money(c.curErr)}</td><td>月单量 × 12 × 出错率 × 单次代价</td></tr>
+      <tr class="sum"><td>不做的年成本（①+②）</td><td>${money(c.curTotal)}</td><td>这就是「拖着的代价」</td></tr>
+      <tr><td>③ 开发与数据准备（3 年摊销）</td><td>${money(c.amort)}</td><td>(开发费 + 清洗费) ÷ 3</td></tr>
+      <tr><td>④ 推理成本</td><td>${money(c.infer)}</td><td>月单量 × 12 × 单份成本</td></tr>
+      <tr><td>⑤ 人工复核</td><td>${money(c.reviewL)}</td><td>现状人力 × 复核占比</td></tr>
+      <tr><td>⑥ 年运维</td><td>${money(c.ops)}</td><td>服务费 / 年</td></tr>
+      <tr class="sum"><td>做了的年成本（③+④+⑤+⑥）</td><td>${money(c.newTotal)}</td><td>—</td></tr>
+      <tr class="diff"><td>成本侧年节省</td><td>${money(c.saveCost)}</td><td>不做 − 做了</td></tr>
+      <tr><td>收入侧年增量毛利</td><td>${money(c.incProfit)}</td><td>${c.incOrders.toFixed(1)} 单增量 × 客单价 × 毛利率</td></tr>
+      <tr class="diff"><td>合计年净收益</td><td>${money(c.netGain)}</td><td>成本节省 + 增量毛利</td></tr>
+      <tr><td><b>保守口径</b>：假设收益侧完全不成立</td><td>${money(c.costOnlyCash)}</td><td>只靠省钱的现金流，回本 <b>${pbCostTxt}</b></td></tr>
+    </table>
+    <div class="hintline">口径说明：人力按全成本（含社保）算；增量只算毛利不算营收；一次性投入按 3 年摊销。回本期用现金流口径（分母不重复扣摊销）。<br>
+    <b>最后那一行是给财务看的</b>：本方案的年净收益里，收入侧贡献 ${pct(c.incomeShare*100)}。这个假设最容易被质疑，所以单独算一遍「一分钱没多赚、只靠省」的回本期——${pbCostTxt}。这个数撑得住，方案才撑得住。</div>`;
+
+  // TCO
+  const dev = N("devCost"), clean = N("cleanCost"), ops = N("opsCost");
+  const y1 = dev + clean + (c.infer + c.reviewL + ops);
+  const y23 = (c.infer + c.reviewL + ops) * 2;
+  const tco3 = y1 + y23;
+  const base3 = c.curTotal * 3;
+  $("#tcoOut").innerHTML = `
+    <table class="t">
+      <tr><th>口径</th><th>第 1 年</th><th>第 2–3 年（合计）</th><th>三年合计</th></tr>
+      <tr><td>不做（维持现状）</td><td>${money(c.curTotal)}</td><td>${money(c.curTotal*2)}</td><td>${money(base3)}</td></tr>
+      <tr><td>做了（含一次性）</td><td>${money(y1)}</td><td>${money(y23)}</td><td>${money(tco3)}</td></tr>
+      <tr class="diff"><td>三年差额</td><td>—</td><td>—</td><td>${money(base3-tco3)}</td></tr>
+    </table>
+    <div class="hintline">三年差额为正，才值得往下谈。若差额很小而回本期超过 18 个月，正确动作是把范围缩到一个流程，而不是加预算。<br>
+    <b>「第 1 年 28 万」和上面「年成本 14 万」不是打架</b>：14 万是把一次性投入摊到 3 年后的平均口径，28 万是第 1 年真金白银掏出去的（一次性全在里头）。客户财务问的时候要能一句话讲清这个差别。</div>`;
+  }
+
+  // POC
+  // 2026-12-01：原来只有下限没上限，volume 填 1000 会算出 1500 条测试集——客户根本标不完。
+  const th = Math.min(200, Math.max(30, Math.round(c.volume * 1.5)));
+  $("#pocOut").innerHTML = `
+    <div class="p"><b>1. 范围（只做一个流程）</b><p>只做「${(($("#sceneText").value||"").trim() ? "客户口述需求 → 可交付的初稿" : "需求口述 → 方案初稿 + 报价建议")}」这一段。合同生成、对外发送、审批流程全部不进 POC 范围。范围外需求一律走变更单，不在本期做。<br><b style="color:var(--accent)">这一段是本案例的写法。换成你的客户，必须按他的实际流程重写「范围」，别照抄。</b></p></div>
+    <div class="p"><b>2. 测试集（${th} 条真实历史案例）</b><p>从客户过去 6 个月的真实单子里抽 ${th} 条，必须包含：常见单 70%、边界单 20%、失败单 10%（历史上出过错的）。不能用供应商自己编的样例。</p></div>
+    <div class="p"><b>3. 基线（先测现状再谈提升）</b><p>同一批 ${th} 条，由客户现有人员按现有流程做一遍，记录：单份耗时、报价偏差率、返工次数。这个数不测出来，后面所有「提升 X%」都没有参照物。</p></div>
+    <div class="p"><b>4. 通过阈值（三档，缺一不算过）</b><p>① 单份耗时 ≤ 基线的 30%；② 报价偏差 ≤ 5%（金额口径）；③ 人工复核比例 ≤ ${Math.round(c.review*100)}%${c.review===0?"（<b>你填的是 0，等于不需要人工复核。受监管或对客场景几乎不可能成立，请核实</b>）":""}，且复核后仍出错的比例 ≤ 2%。三条同时满足才算通过，不允许用平均值糊过去。</p></div>
+    <div class="p"><b>5. 止损条件（任一触发即停，不加码）</b><p>数据 owner 不落实、权限控不住、核心字段错误率 > 10%、人工复核成本高于原流程、第三方模型依赖无法容灾、期限内既交不出也退不出。触发即缩范围或终止，已交付资产归客户并可按约定格式导出。</p></div>
+    <div class="p"><b>6. 里程碑（30 / 60 / 90 天）</b><p>第 30 天：测试集与基线完成，跑通 10 条端到端。第 60 天：全量 ${th} 条跑完，出第一版偏差报告。第 90 天：按阈值判定通过 / 不通过，不通过则按止损条款执行。</p></div>
+    <div class="p"><b>7. 客户侧投入（必须提前说）</b><p>业务专家 1 人 × 每周 4 小时（判对错、给口径）；IT 1 人 × 前两周各 8 小时（权限与接口）；决策人 1 人 × 第 30/60/90 天各 1 小时（看结果、做判断）。这三个人的时间不落实，项目必然延期。</p></div>`;
+
+  $("#pocKpi").innerHTML = `
+    <table class="t">
+      <tr><th>指标</th><th>基线（待测）</th><th>通过阈值</th><th>怎么测</th></tr>
+      <tr><td>单份方案耗时</td><td>现状实测</td><td>≤ 基线 30%</td><td>同一批测试集，秒表计时，取中位数</td></tr>
+      <tr><td>报价偏差率</td><td>现状实测</td><td>≤ 5%</td><td>与最终合同金额逐单比对</td></tr>
+      <tr><td>复核后残留错误率</td><td>—</td><td>≤ 2%</td><td>人工复核后抽检 30 单</td></tr>
+    </table>
+    <div class="hintline">指标必须按业务后果定义。参考麦当劳 × IBM 语音点餐：2024 年 7 月停测，当时准确率约 85%——<b>和人类收银员（80–85%）差不多</b>。问题不在准不准，在点餐这场景要求「每次都点对」，所以正确指标不是平均准确率，是「无需人工介入的订单占比」；它的这个数是 80%，即每 5 单有 1 单还得靠人。同样的准确率、更高的成本、更差的体验，所以停了。</div>`;
+
+  // 合规
+  const d = S.data;
+  const sensitive = d.minor || d.id || d.health;
+  const list = [];
+  if (d.minor) list.push(["red","未成年人信息属敏感个人信息，需取得监护人单独同意，且不得用于模型训练。"]);
+  if (d.id)    list.push(["red","身份证 / 护照号属敏感个人信息，必须加密存储、最小化收集、单独授权。"]);
+  if (d.health)list.push(["red","健康信息属敏感个人信息，仅限必要岗位可见，需留存访问日志。"]);
+  if (d.cross) list.push(["red","涉及数据出境：需做个人信息出境标准合同备案或安全评估，境外接收方要签数据处理协议。"]);
+  if (d.payment)list.push(["amber","合同与金额数据需按角色分级授权，导出行为要留痕。"]);
+  if (d.internal)list.push(["amber","员工薪酬绩效属员工个人信息，需单独告知用途，不得跨场景复用。"]);
+  if (!list.length) list.push(["green","未勾选敏感数据类型，按内部工具处理，仍建议保留访问日志。"]);
+
+  const deploy = sensitive || d.cross
+    ? "建议私有化 / 专有实例部署，数据不出企业内网；模型侧只传脱敏后的结构化字段，不传原始证件与姓名。"
+    : "可用公有云 API，但需关闭训练用途开关、约定不留存，并做字段级脱敏。";
+
+  $("#compOut").innerHTML = `
+    <div class="kpi" style="margin-bottom:14px">
+      <div class="k ${sensitive?"bad":"good"}"><div class="lb">敏感个人信息</div><div class="vv">${sensitive?"涉及":"未涉及"}</div></div>
+      <div class="k ${d.cross?"bad":"good"}"><div class="lb">数据出境</div><div class="vv">${d.cross?"涉及":"不涉及"}</div></div>
+      <div class="k"><div class="lb">建议部署</div><div class="vv" style="font-size:14px">${sensitive||d.cross?"私有化":"公有云可"}</div></div>
+      <div class="k"><div class="lb">责任主体</div><div class="vv" style="font-size:14px">部署方</div><div class="sub">参考加航判例</div></div>
+    </div>
+    ${list.map(([lv,t])=>`<div class="flag ${lv}"><b>${lv==="red"?"险":lv==="amber"?"注":"通"}</b><div>${t}</div></div>`).join("")}
+    <div class="flag amber"><b>责</b><div>面向客户的 AI 输出错误，责任在部署它的企业，不在模型供应商。参考 2024 年加拿大 Moffatt v. Air Canada 案：聊天机器人说错政策，航司赔 812 加元，「机器人是独立主体」的抗辩被驳回。</div></div>
+    <div class="flag green"><b>法</b><div>部署建议：${deploy}</div></div>`;
+
+  $("#scopeOut").innerHTML = `
+    <table class="t">
+      <tr><th>条款</th><th>内容</th></tr>
+      <tr><td>含</td><td>需求梳理、方案初稿生成、报价建议、${th} 条测试集跑通、偏差报告、一次培训</td></tr>
+      <tr><td>不含</td><td>${N("cleanCost")>0 ? "历史文档清洗超出 "+money(N("cleanCost"))+" 的部分、" : "历史文档清洗、" }与客户现有 CRM / 财务系统对接、上线后的持续调优、多语言版本</td></tr>
+      <tr><td>变更</td><td>范围外需求按人天计价（建议 ${money(3000)}/人天），走书面变更单，不口头承诺</td></tr>
+      <tr><td>数据归属</td><td>客户数据、提示词、配置、生成的方案全部归客户；终止时可导出为结构化文件（JSON + 文档）</td></tr>
+      <tr><td>付款节点</td><td>签约 40% / POC 通过 40% / 上线验收 20%。POC 不通过则按止损条款结算，不追尾款</td></tr>
+      <tr><td>退出机制</td><td>Phase 1 未达阈值即停止，已交付资产归客户，供应商提供 30 天过渡支持</td></tr>
+    </table>
+    <div class="hintline">这一段的作用是防扯皮，也是打消「被供应商绑死」的顾虑。老板最怕的不是花钱，是钱花完东西不是自己的。</div>`;
+  // 06 方案对比：本方案的成本接第 3 步实时值（不在表格里写死）
+  if($("#cKeepCost")){
+    $("#cKeepCost").textContent = (c.curTotal/10000).toFixed(0) + " 万";
+    $("#cBuildOnce").textContent = (c.upfront/10000).toFixed(1) + " 万";
+    $("#cBuildRun").textContent  = ((c.newTotal - c.amort)/10000).toFixed(1) + " 万";
+  }
+  renderChainOut(c);
+}
+
+/* ══════════════ 导航 ══════════════ */
+function go(n){
+  $$(".panel").forEach(p=>p.classList.remove("on"));
+  $("#p"+n).classList.add("on");
+  $$(".navitem").forEach(b=>b.classList.toggle("on", b.dataset.go===String(n)));
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+document.addEventListener("click", e=>{
+  const b = e.target.closest("[data-go]");
+  if (b) go(b.dataset.go);
+});
+
+/* ══════════════ 示例 / 清空 ══════════════ */
+const SAMPLE = {
+  clientName:"某杭州留学服务机构（B 端渠道为主）",
+  industry:"edu",
+  sceneText:"销售拿到渠道客户口述的研学需求后，要手工写方案（行程、住宿、课程、报价），一份两小时；报价靠经验估，改三五轮才定稿；旺季单多的时候只能压着，有的客户等不及就走了。",
+  headcount:4, salary:9000, ratio:35, volume:60, errRate:12, errCost:3000,
+  leads:300, winNow:25, winNew:32, ticket:40000, margin:30,
+  devCost:180000, cleanCost:30000, opsCost:24000, inferUnit:1.2, reviewRatio:30
+};
+function fill(o){
+  Object.entries(o).forEach(([k,v])=>{
+    const el = $("#"+k); if (!el) return;
+    el.value = v;
+  });
+}
+$("#btnSample").onclick = ()=>{
+  fill(SAMPLE);
+  S.bv={align:4,money:4,diff:3,speed:4,sponsor:3};
+  S.tf={data:3,model:4,integ:4,team:3,reg:4};
+  S.rk={privacy:5,bias:3,comp:5,rep:3};
+  S.gates={legal:"yes",metric:"yes",sponsor:"yes",precheck:"yes",manual:"yes",stop:"yes"};
+  S.data={minor:true,id:true,health:true,cross:true,payment:true,internal:false};
+  // 2026-12-01 修：原来不设 dm，载入案例后第 6 步还是上一次的状态
+  S.dm={biz:"yes",money:"yes",it:"yes",legal:"yes",boss:"yes"};
+  renderScores(); renderData(); renderChain(); update(); save(); go(1);
+  toast("已载入真实案例：留学机构方案与报价自动化");
+};
+$("#btnReset").onclick = ()=>{
+  // select 也要清，原来只清了 input 和 textarea，行业下拉还留着上次选的
+  $$("#p1 input, #p1 select, #p1 textarea").forEach(el=>{
+    if (el.tagName === "SELECT") el.selectedIndex = 0; else el.value = "";
+  });
+  S.bv={align:3,money:3,diff:2,speed:3,sponsor:3};
+  S.tf={data:3,model:4,integ:3,team:2,reg:4};
+  S.rk={privacy:3,bias:2,comp:3,rep:2};
+  S.gates={legal:"unk",metric:"unk",sponsor:"unk",precheck:"unk",manual:"unk",stop:"unk"};
+  S.data={minor:false,id:false,health:false,cross:false,payment:false,internal:false};
+  S.dm={biz:"unk",money:"unk",it:"unk",legal:"unk",boss:"unk"};
+  renderScores(); renderData(); renderChain(); update(); save(); go(1);
+  toast("已清空");
+};
+
+/* ══════════════ 导出 ══════════════ */
+function buildMd(){
+  const c = calc();
+  const name = $("#clientName").value || "（未命名客户）";
+  const scene = $("#sceneText").value || "（未填写）";
+  const pb = !isFinite(c.payback) ? "无法回本" : c.payback.toFixed(1)+" 个月";
+  const sensiTxt = (S.data.minor||S.data.id||S.data.health) ? "涉及" : "未涉及";
+  const cross = S.data.cross ? "涉及" : "不涉及";
+  const pbCostTxt = !isFinite(c.paybackCost) ? "算不出" : c.paybackCost.toFixed(1)+" 个月";
+  const DMLAB = {unk:"未接触", yes:"已沟通·支持", mid:"已沟通·中立", no:"已沟通·反对"};
+  const dmRows = DM_DEF.map(([k,nm])=>`| ${nm} | ${DMLAB[S.dm[k]]} |`).join("\n");
+  const _cst = chainState();
+  const dmOpen = _cst.unk.concat(_cst.mid);
+  const dmVerdict = _cst.no.length
+    ? "有明确反对（"+_cst.no.join("、")+"），报价前必须先解决"
+    : dmOpen.length>=2 ? "还有 "+dmOpen.length+" 个角色没落定（"+dmOpen.join("、")+"），现在报价是盲投"
+      + (_cst.mid.length ? "。其中 "+_cst.mid.join("、")+" 见过但没表态，中立不算支持。" : "")
+    : dmOpen.length===1 ? "只差 "+dmOpen[0]+" 没落定，补上再报价"
+    : "五个角色全部接触过、都给了明确支持，可以进报价";
+  return `# ${name} · AI 场景执行摘要
+
+> 生成时间：${new Date().toLocaleString("zh-CN")}　｜　工具：AI 场景交付前诊断台
+
+## 一句话结论
+
+**${c.verdict}**。${c.vNote}
+${(_cst.no.length || dmOpen.length) ? "\n> **但决策链还没打通**：" + dmVerdict + "。体检过关不等于可以报价——第 6 步那五个人没落定，方案递上去也可能一句话归零。\n" : ""}
+## 他说的痛点
+
+${scene}
+
+## 三个数（老板只看这三个）
+
+| 指标 | 数值 |
+|---|---|
+| 不做这件事的年成本 | **${money(c.curTotal)}** |
+| 做了之后的年净收益 | **${money(c.netGain)}** |
+| 投入回本期 | **${pb}** |
+
+一次性投入 ${money(c.upfront)}；三年 TCO 差额 ${money(c.curTotal*3 - ((N("devCost")+N("cleanCost")+c.infer+c.reviewL+N("opsCost")) + (c.infer+c.reviewL+N("opsCost"))*2))}。
+
+**保守口径**：假设收益侧（赢单率提升）完全不成立，只靠成本节省，回本 **${pbCostTxt}**。年净收益里收入侧占 ${pct(c.incomeShare*100)}，这一行就是用来回答「凭什么信你会多签单」的。
+
+## 为什么是这个结论
+
+- 业务价值（加权）：${c.bv.toFixed(1)} / 5
+- 技术可行性：${c.tf.toFixed(1)} / 5
+- 四象限：**${c.quad}** — ${c.quadTxt}
+- 一票否决：${c.hardStop.length ? "未通过 " + c.hardStop.join("、") : "全部通过"}
+- 待确认前置：${c.unk.length ? c.unk.join("、") : "无"}
+- 风险红旗：${c.redFlags.length ? c.redFlags.join("、") : "无"}
+
+## 收益构成
+
+| 项 | 金额（元/年） |
+|---|---|
+| 现状人力成本 | ${money(c.curLabor)} |
+| 现状返工损失 | ${money(c.curErr)} |
+| 上线后总成本（含摊销） | ${money(c.newTotal)} |
+| 成本侧节省 | ${money(c.saveCost)} |
+| 收入侧增量毛利 | ${money(c.incProfit)} |
+| **合计年净收益** | **${money(c.netGain)}** |
+
+口径：人力按全成本计；增量只算毛利；一次性投入 3 年摊销。
+
+## POC 怎么做（${Math.min(200, Math.max(30, Math.round(c.volume*1.5)))} 条真实案例）
+
+- 范围：只做「需求口述 → 方案初稿 + 报价建议」，其余不进
+- 测试集：历史真实单 ${Math.min(200, Math.max(30, Math.round(c.volume*1.5)))} 条，含 10% 历史失败单
+- 基线：同批单子按现状流程跑一遍，记录耗时 / 偏差 / 返工
+- 通过阈值：耗时 ≤ 基线 30%、报价偏差 ≤ 5%、复核后残留错误 ≤ 2%，三条同时满足
+- 止损：数据 owner 不落实、权限控不住、核心字段错误率 > 10%、复核成本高于原流程，任一触发即停
+- 里程碑：30 天跑通 10 条 / 60 天跑完全量 / 90 天判定通过与否
+
+## 合规与部署
+
+- 敏感个人信息：${sensiTxt}
+- 数据出境：${cross}
+- 建议部署：${(S.data.minor||S.data.id||S.data.health||S.data.cross) ? "私有化 / 专有实例，数据不出内网" : "公有云 API + 字段级脱敏"}
+- 责任归属：对外 AI 输出的错误由部署方承担（参考 2024 加拿大航空案）
+
+## 为什么是这套方案（四条路对比）
+
+| 方案 | 一次性 | 年运营 | 上手 | 数据边界 | 适配度 |
+|---|---|---|---|---|---|
+| 不改（维持现状） | 0 | ${money(c.curTotal)}/年 | — | — | 0% |
+| 买现成 SaaS | 0 | 3–8 万/年 | 1–2 周 | 数据出内网 | 50–60% |
+| 低代码 + 模型 API | 8–15 万 | 5–8 万/年 | 4–8 周 | 可私有化 | 70–80% |
+| **定制开发（本方案）** | ${money(c.upfront)} | ${money(c.newTotal - c.amort)}/年 | 10–12 周 | 完全内网 | 90–95% |
+
+这张表不是为了证明定制最划算，是为了证明别的路算过。客户问「为什么不买现成的」答不上来，后面所有数字都不可信。
+
+## 决策链（谁签字、卡在哪）
+
+| 角色 | 接触状态 |
+|---|---|
+${dmRows}
+
+**判断**：${dmVerdict}。
+
+## 做什么 / 不做什么
+
+**含**：需求梳理、方案初稿生成、报价建议、${Math.min(200, Math.max(30, Math.round(c.volume*1.5)))} 条测试集跑通、偏差报告、一次培训。
+
+**不含**：${N("cleanCost")>0 ? "历史文档清洗超出 "+money(N("cleanCost"))+" 的部分" : "历史文档清洗"}、与客户现有 CRM / 财务系统对接、上线后的持续调优、多语言版本。
+
+范围外需求按 ${money(3000)}/人天走书面变更单，不口头承诺。
+
+> 本摘要中所有「模型推断」类结论均需客户侧确认后才可作为决策依据。数字口径若有调整，结论随之变化。
+`;
+}
+function openDlg(){
+  $("#mdOut").textContent = buildMd();
+  $("#mask").classList.add("on");
+}
+$("#btnExport").onclick = openDlg;
+$("#btnExport2") && ($("#btnExport2").onclick = openDlg);
+$("#btnExport3") && ($("#btnExport3").onclick = openDlg);
+$("#btnCloseDlg").onclick = ()=>$("#mask").classList.remove("on");
+$("#mask").onclick = e=>{ if (e.target.id==="mask") $("#mask").classList.remove("on"); };
+$("#btnCopy").onclick = async ()=>{
+  try { await navigator.clipboard.writeText($("#mdOut").textContent); toast("已复制到剪贴板"); }
+  catch(e){ toast("复制失败，请手动选中"); }
+};
+$("#btnDownload").onclick = ()=>{
+  const blob = new Blob([$("#mdOut").textContent], {type:"text/markdown;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = ($("#clientName").value || "客户") + "_执行摘要.md";
+  a.click();
+  toast("已下载");
+};
+
+/* ══════════════ 初始化 ══════════════ */
+$$("#p1 input, #p1 select, #p1 textarea").forEach(el=>{
+  ["input","change"].forEach(ev=>el.addEventListener(ev, ()=>{ update(); save(); }));
+});
+// 失焦时把越界的手打数字改回去，并说一声（不然用户以为自己填进去了）
+$$('#p1 input[type="number"]').forEach(el=>{
+  el.addEventListener("change", ()=>{
+    const v = parseFloat(el.value);
+    if (!isFinite(v)) return;
+    const mn = el.min !== "" ? parseFloat(el.min) : -Infinity;
+    const mx = el.max !== "" ? parseFloat(el.max) : Infinity;
+    const c = Math.min(mx, Math.max(mn, v));
+    if (c !== v) { el.value = c; update(); save(); toast("超出范围，已修正为 " + c); }
+  });
+});
+const _restored = load();
+renderScores(); renderData(); renderChain(); update();
+if (_restored) toast("已恢复上次填的内容（存在本机，不会上传）");
+else toast("第一次用？点右上角「载入真实案例」，30 秒走完一遍");
+</script>
+</body>
+</html>
